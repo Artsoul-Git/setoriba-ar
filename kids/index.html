@@ -63,6 +63,8 @@ if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location
   #zoom{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 58px);z-index:21;display:none;flex-direction:column;align-items:center;gap:6px}
   #zoom button{width:44px;height:44px;border-radius:50%;border:3px solid var(--ink);background:var(--paper);font:inherit;font-size:24px;font-weight:900;line-height:1;cursor:pointer}
   #zoom span{font-size:12px;font-weight:900;color:#fff;text-shadow:0 1px 3px #000}
+  /* 2026-11-20 Kei「拡大縮小ボタンは邪魔なので消して、指で」＝ボタンは出さない（2本指・パソコンはホイールで拡大縮小） */
+  #zoom{display:none!important}
   .zone{display:inline-block;border-radius:999px;padding:2px 10px;font-weight:900;font-size:13px;border:2px solid var(--ink)}
   .zone.water{background:#bfe6f2}.zone.surface{background:#e8f4d0}.zone.air{background:#fff4c2}
   #done .zrow{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;margin:4px 0}
@@ -85,7 +87,7 @@ if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location
   </div>
 </div>
 
-<div id="bar"><div class="count" id="count"></div><button id="place" type="button" aria-label="おきかた（つくえ／かべ）">🧭 じどう</button><button id="snd" type="button">🔊</button><button id="back" type="button">もどる</button></div>
+<div id="bar"><div class="count" id="count"></div><button id="place" type="button" aria-label="おきかた（つくえ／かべ）">🧭 じどう</button><button id="resetTurn" type="button" style="display:none" aria-label="むきを もとに もどす">🔄 もとに</button><button id="snd" type="button">🔊</button><button id="back" type="button">もどる</button></div>
 <div id="zoom"><button id="zIn" type="button" aria-label="おおきく">＋</button><span id="zoomVal">100%</span><button id="zOut" type="button" aria-label="ちいさく">－</button></div>
 <div id="hint"><div class="frame"></div><p>えを この わくに いれてね</p></div>
 
@@ -122,7 +124,7 @@ if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location
     'セトリバの「いきもの池」には、みずの なか、みずの うえ、そらにも いきものが いるんだ。',
     'スマホを うごかして、いろんな むきから みてごらん。タッチで つかまえてね！ ぜんぶで ' + KIDS.length + 'ひき だよ。'
   ];
-  var mode = null, sceneEl = null, root = null, stage = null, riba = null, critters = [], got = {}, talking = false, sound = true, lineQueue = [], started = false, dragMoved = false;
+  var mode = null, sceneEl = null, root = null, stage = null, turn = null, riba = null, critters = [], got = {}, talking = false, sound = true, lineQueue = [], started = false, dragMoved = false;
   var zoom = 1;
   // 置き方：つくえ（絵が水平）／かべ（絵が立っている＝パソコンの画面・壁のポスター）
   // 2026-11-14 Kei「PC画面にかざすと真上から見た状態になって分からない」→ かべのときは池を手前に起こして見せる
@@ -231,6 +233,8 @@ if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location
 
   // 絵の上の場所（絵の幅を1・中心が原点・右が+x・上が+y）。高さ（z）は層ごと
   var POND = { cx: -0.1, cy: -0.31, rx: 0.3, ry: 0.11 };
+  // カメラなしの最初の見え方（rx＝手前に倒す角度・ry＝左右・w/h＝画面に収める幅と高さ・dx/dy/dz＝真ん中に来る点の池の中心からのずれ）
+  var PREVIEW_VIEW = { rx: -76, ry: -8, w: 1.1, h: 0.9, dx: 0.1, dy: 0.02, dz: 0.12 };
   // 2026-11-14 Kei「水の中と水の上の差が分からない」→ 水面を高く上げ、水中は深さを分けて泳がせる
   var H = { water: 0.06, surface: 0.2, air: 0.45 };
   var DEPTH = { medaka: 0.15, otama: 0.1, yago: 0.035, dojo: 0.015 };   // 水中のそれぞれの高さ（底＝0）
@@ -344,8 +348,9 @@ if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location
     var light2 = document.createElement('a-entity'); light2.setAttribute('light', 'type: directional; intensity: 1.1'); light2.setAttribute('position', '0.3 1 0.8');
     root = document.createElement('a-entity');
     stand = document.createElement('a-entity'); stand.setAttribute('placer', '');   // 置き方（つくえ／かべ）で向きを変える入れ物
+    turn = document.createElement('a-entity');    // カメラのとき：1本指で回す・傾ける入れ物（2026-11-20 Kei「カメラなしと同じように角度や向きを変えたい」）
     stage = document.createElement('a-entity');   // 指で拡大縮小する入れ物（絵の中心が原点）
-    root.appendChild(stand); stand.appendChild(stage);
+    root.appendChild(stand); stand.appendChild(turn); turn.appendChild(stage);
     if (mode === 'camera') {
       document.documentElement.classList.add('cam');
       sceneEl.setAttribute('mindar-image', 'imageTargetSrc: targets.mind; uiScanning: no; uiLoading: yes; filterMinCF: 0.0001; filterBeta: 0.001');
@@ -393,7 +398,7 @@ if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location
     sceneEl.addEventListener('loaded', function(){
       setupZoom();
       if (mode === 'preview') { setupPreview(); setTimeout(begin, 400); }
-      else $('hint').style.display = 'block';
+      else { $('hint').style.display = 'block'; setupTurn(); }
     });
     if (mode === 'camera') {
       sceneEl.addEventListener('arError', function(){ location.href = location.pathname + '?err=camera'; });
@@ -402,7 +407,7 @@ if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location
   }
 
   // ---- 指で拡大縮小（2本指）・ホイール・＋－ボタン ----
-  function setZoom(z){ zoom = Math.max(0.6, Math.min(3, z)); if (stage) stage.object3D.scale.setScalar(zoom); $('zoomVal').textContent = Math.round(zoom * 100) + '%'; }
+  function setZoom(z){ zoom = Math.max(0.6, Math.min(3, z)); if (stage) stage.object3D.scale.setScalar(zoom); $('zoomVal').textContent = Math.round(zoom * 100) + '%'; applyTurn(); if (previewApply) previewApply(); }
   function setupZoom(){
     var startD = 0, startZ = 1;
     function dist(e){ var a = e.touches[0], b = e.touches[1]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); }
@@ -413,6 +418,35 @@ if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location
     $('zIn').onclick = function(){ setZoom(zoom * 1.25); }; $('zOut').onclick = function(){ setZoom(zoom / 1.25); };
     setZoom(zoom);
   }
+
+  // ---- カメラのとき：1本指で 向き（左右）と 角度（上下）を変える。カメラなしと同じ指の動き ----
+  // 池の面（絵）の上向きを軸にくるっと回し、上下のドラッグで手前・奥へ傾ける。🔄 で もとに もどす
+  var spin = 0, tilt = 0;
+  function applyTurn(){
+    if (!turn) return;
+    turn.object3D.rotation.set(THREE_DEG(tilt), 0, THREE_DEG(spin));   // 先に面の上で回し、そのあと傾ける
+    // 軸は池の中心（絵の中心で回すと池が横へ飛んでいく）。拡大しても軸が池からずれないよう倍率をかける
+    var px = POND.cx * zoom, py = POND.cy * zoom;
+    turn.object3D.position.set(px, py, 0); stage.object3D.position.set(-px, -py, 0);
+    var b = $('resetTurn'); if (b) b.style.display = (spin || tilt) ? '' : 'none';
+  }
+  function THREE_DEG(d){ return d * Math.PI / 180; }
+  function setupTurn(){
+    var cv = sceneEl.canvas, down = null;
+    cv.addEventListener('pointerdown', function(e){ if (!e.isPrimary) { down = null; return; } down = { x: e.clientX, y: e.clientY, s: spin, t: tilt }; dragMoved = false; });
+    addEventListener('pointermove', function(e){
+      if (!down || !e.isPrimary || startTouches > 1) return;
+      var dx = e.clientX - down.x, dy = e.clientY - down.y;
+      if (Math.abs(dx) + Math.abs(dy) > 8) dragMoved = true; else return;
+      spin = down.s + dx * 0.4; tilt = Math.max(-70, Math.min(70, down.t + dy * 0.3)); applyTurn();
+    });
+    addEventListener('pointerup', function(){ down = null; setTimeout(function(){ dragMoved = false; }, 0); });
+    $('resetTurn').addEventListener('click', function(){ spin = 0; tilt = 0; applyTurn(); });
+    applyTurn();
+  }
+  var startTouches = 0;
+  addEventListener('touchstart', function(e){ startTouches = e.touches.length; }, { passive: true });
+  addEventListener('touchend', function(e){ startTouches = e.touches.length; }, { passive: true });
 
   // ---- 縦横の切り替え：カメラは開き直す（MindAR は最初の向きで追跡の計算を作るため） ----
   function setupOrientation(){
@@ -483,11 +517,24 @@ if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location
   $('again').addEventListener('click', function(){ location.href = location.pathname + (mode === 'preview' ? '?mode=preview' : ''); });
 
   // カメラなし：1本指で傾ける
+  // 2026-11-20 Kei：つくえだけ（切り替えボタンは出さない）／最初はリバの顔と水の断面が見える角度／画面に合わせて大きく
+  var previewApply = null;
   function setupPreview(){
-    var rx = -50, ry = 0, dist = 1, down = null;
-    function fit(){ var a = innerWidth / innerHeight; return a >= 1 ? 0.78 : Math.max(1.15, 1.05 / a * 0.85); }
+    var V0 = { rx: PREVIEW_VIEW.rx, ry: PREVIEW_VIEW.ry };
+    var rx = V0.rx, ry = V0.ry, dist = 1, down = null;
+    // 池とリバ（横 約0.95・高さ 約0.55）が画面いっぱいに収まる距離。カメラの縦の画角は 80°
+    function fit(){ var a = innerWidth / innerHeight, t = Math.tan(40 * Math.PI / 180); return Math.max(PREVIEW_VIEW.h / (2 * t), PREVIEW_VIEW.w / (2 * t * a)); }
     dist = fit();
-    function apply(){ root.setAttribute('rotation', rx + ' ' + ry + ' 0'); root.setAttribute('position', '0 -0.05 ' + (-dist)); }
+    var T = AFRAME.THREE, v = new T.Vector3(), eu = new T.Euler();
+    function apply(){
+      // 画面の真ん中に池が来るよう、回したあとの池の中心ぶん root をずらす
+      eu.set(rx * Math.PI / 180, ry * Math.PI / 180, 0, 'YXZ');
+      v.set((POND.cx + PREVIEW_VIEW.dx) * zoom, (POND.cy + PREVIEW_VIEW.dy) * zoom, PREVIEW_VIEW.dz * zoom).applyEuler(eu);
+      root.object3D.rotation.copy(eu); root.object3D.position.set(-v.x, -v.y, -dist - v.z);
+    }
+    previewApply = apply;
+    window.__KIDS_VIEW = function(a, b){ rx = a; ry = b; apply(); };   // 確かめ用（社内）
+    $('place').style.display = 'none'; placeMode = 'table'; place = 'table';
     apply();
     var cv = sceneEl.canvas;
     cv.addEventListener('pointerdown', function(e){ if (!e.isPrimary) { down = null; return; } down = { x: e.clientX, y: e.clientY, rx: rx, ry: ry }; dragMoved = false; });
