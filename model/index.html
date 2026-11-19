@@ -4,99 +4,378 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>セトリバ 立体模型（デモ）</title>
-<script>/* AR は https でしか動かないので、公開先を http で開いたら https へ移す */
+<script>/* カメラは https でしか動かないので、公開先を http で開いたら https へ移す */
 if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) location.replace('https://' + location.host + location.pathname + location.search);</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=Yusei+Magic&display=swap" rel="stylesheet">
-<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <style>
   :root{--ink:#3B3226;--sub:#6E6352;--paper:#FFFDF7;--cream:#FAF3E1;--sand:#F1E4C4;--mustard:#F2CB45;--green:#2F6B3E;--brick:#C8603A;
     --font:"Zen Maru Gothic",system-ui,sans-serif;--hand:"Yusei Magic","Zen Maru Gothic",sans-serif}
   *{box-sizing:border-box}
-  html{height:100%}
-  body{margin:0;background:var(--cream);color:var(--ink);font-family:var(--font)}
-  body{display:flex;flex-direction:column;min-height:100vh}
-  header{padding:12px 16px 6px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
-  header h1{font-family:var(--hand);font-weight:400;font-size:22px;margin:0}
-  header p{margin:0;font-size:12.5px;color:var(--sub)}
-  .facts{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 8px}
-  .facts span{background:var(--paper);border:2px solid var(--sand);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700}
-  .stage{position:relative;flex:1;min-height:420px;margin:0 16px;border:3px solid var(--ink);border-radius:18px;overflow:hidden;background:linear-gradient(#e9f3f6,#f7f1e3)}
-  model-viewer{width:100%;height:100%;min-height:420px;--poster-color:transparent}
-  .hot{border:2px solid var(--ink);border-radius:999px;background:var(--paper);color:var(--ink);font:inherit;font-size:12px;font-weight:700;padding:4px 9px;white-space:nowrap;cursor:pointer;box-shadow:2px 2px 0 #0003;transform:translateY(-6px)}
-  .hot{opacity:1}
-  .hot.on{background:var(--mustard)}
-  .tools{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;z-index:2}
-  .tools button,.arbtn{font:inherit;font-size:13px;font-weight:700;border:2px solid var(--ink);border-radius:999px;background:var(--paper);color:var(--ink);padding:7px 12px;cursor:pointer}
-  .tools button[aria-pressed="true"]{background:var(--mustard)}
-  .arbtn{position:absolute;right:10px;bottom:10px;background:var(--mustard);font-size:15px;padding:10px 16px}
-  #card{margin:10px 16px 0;background:var(--paper);border:3px solid var(--ink);border-radius:16px;padding:12px 14px;min-height:92px}
-  #card h2{font-size:17px;margin:0 0 4px}
-  #card p{margin:0;font-size:14px;line-height:1.7}
-  .row{display:flex;gap:8px;margin-top:8px}.row button{font:inherit;font-size:13px;font-weight:700;border:2px solid var(--ink);border-radius:999px;background:var(--cream);padding:5px 12px;cursor:pointer}
-  footer{padding:10px 16px 16px;font-size:11.5px;color:var(--sub);line-height:1.6}
-  .noar{display:none;font-size:12px;color:var(--brick);margin:6px 16px 0}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--cream);color:var(--ink);font-family:var(--font);-webkit-text-size-adjust:100%}
+  button{font:inherit;color:var(--ink);cursor:pointer}
+  /* はじめの画面 */
+  #start{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px 16px;text-align:center;background:var(--cream);z-index:20}
+  #start h1{font-family:var(--hand);font-weight:400;font-size:30px;margin:0}
+  #start .lead{margin:0;font-size:15px;line-height:1.8;max-width:30em}
+  .btn{display:block;width:min(100%,360px);border:3px solid var(--ink);border-radius:999px;background:var(--paper);font-size:17px;font-weight:700;padding:14px 18px;box-shadow:3px 3px 0 #0003}
+  .btn.main{background:var(--mustard)}
+  .btn:disabled{opacity:.5}
+  #start .links{display:flex;flex-direction:column;gap:6px;font-size:14px}
+  #start .links a{color:var(--green);font-weight:700}
+  #start .note{font-size:12px;color:var(--sub);line-height:1.7;max-width:34em;margin:0}
+  #err{display:none;color:var(--brick);font-weight:700;font-size:14px;max-width:30em}
+  /* 画面いっぱいの舞台 */
+  #stage{position:fixed;inset:0;background:linear-gradient(#cfe6ef,#eef3e4)}
+  #stage canvas{display:block}
+  html.cam #stage{background:#000}
+  #bar{position:fixed;left:0;right:0;top:0;display:none;gap:6px;align-items:center;flex-wrap:wrap;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;z-index:6;pointer-events:none}
+  #bar button{pointer-events:auto;border:2px solid var(--ink);border-radius:999px;background:var(--paper);font-size:14px;font-weight:700;padding:8px 13px;box-shadow:2px 2px 0 #0003}
+  #bar #sanpo{background:var(--mustard);font-size:16px;padding:9px 16px}
+  #bar #sanpo[aria-pressed="true"]{background:var(--paper)}
+  #bar .sp{flex:1}
+  #zoom{position:fixed;right:10px;bottom:calc(16px + env(safe-area-inset-bottom));display:none;flex-direction:column;align-items:center;gap:4px;z-index:6}
+  #zoom button{width:46px;height:46px;border:2px solid var(--ink);border-radius:50%;background:var(--paper);font-size:22px;font-weight:700;box-shadow:2px 2px 0 #0003}
+  #zoom span{font-size:12px;font-weight:700;background:#fffd;border-radius:8px;padding:1px 6px}
+  /* 札（ゾーン名）＝自由に見るとき */
+  #chips{position:fixed;inset:0;pointer-events:none;z-index:4}
+  .chip{position:absolute;left:0;top:0;pointer-events:auto;border:2px solid var(--ink);border-radius:999px;background:var(--paper);font-size:13px;font-weight:700;padding:4px 10px;white-space:nowrap;box-shadow:2px 2px 0 #0003;transform:translate(-50%,-100%)}
+  .chip.on{background:var(--mustard)}
+  /* 空中さんぽの一言 */
+  #tag{position:fixed;left:0;top:0;display:none;z-index:5;pointer-events:none;transform:translate(-50%,-100%);text-align:center}
+  #tag b{display:inline-block;background:var(--mustard);border:3px solid var(--ink);border-radius:14px;padding:6px 14px;font-size:clamp(17px,4.6vw,24px);white-space:nowrap;box-shadow:3px 3px 0 #0004}
+  #tag i{display:block;width:3px;height:26px;margin:0 auto;background:var(--ink)}
+  #cap{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(92vw,560px);display:none;z-index:5;background:#fffdf7ee;border:3px solid var(--ink);border-radius:18px;padding:10px 16px 12px;text-align:center;box-shadow:3px 3px 0 #0003}
+  #cap h2{margin:0;font-size:clamp(19px,5.2vw,26px)}
+  #cap p{margin:2px 0 0;font-size:clamp(14px,3.8vw,17px);color:var(--sub);min-height:1.4em}
+  #cap .prog{height:6px;border-radius:3px;background:var(--sand);margin-top:8px;overflow:hidden}
+  #cap .prog div{height:100%;width:0;background:var(--green)}
+  /* 札を押したときの説明 */
+  #card{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(92vw,520px);display:none;z-index:7;background:var(--paper);border:3px solid var(--ink);border-radius:16px;padding:12px 44px 12px 14px;box-shadow:3px 3px 0 #0003}
+  #card h2{margin:0 0 4px;font-size:18px}
+  #card p{margin:0;font-size:15px;line-height:1.7}
+  #card .x{position:absolute;right:8px;top:8px;width:30px;height:30px;border:2px solid var(--ink);border-radius:50%;background:var(--cream);font-weight:700;padding:0}
+  /* おわり */
+  #done{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:9;background:#0004;padding:16px}
+  #done .box{background:var(--paper);border:3px solid var(--ink);border-radius:20px;padding:20px 18px;text-align:center;width:min(100%,380px);display:flex;flex-direction:column;gap:12px;align-items:center}
+  #done h2{margin:0;font-family:var(--hand);font-weight:400;font-size:26px}
+  #done p{margin:0;font-size:14px;line-height:1.7}
+  /* AR：目印を探す枠 */
+  #hint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;z-index:5;pointer-events:none;width:min(86vw,640px);aspect-ratio:2.73/1;border:4px dashed #fff;border-radius:14px;box-shadow:0 0 0 999px #0005}
+  #hint p{position:absolute;left:50%;top:100%;transform:translate(-50%,12px);width:max-content;max-width:86vw;margin:0;color:#fff;font-weight:700;font-size:16px;text-align:center;text-shadow:0 1px 3px #000}
+  footer.demo{position:fixed;left:10px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:3;font-size:10.5px;color:var(--sub);max-width:60vw;display:none;pointer-events:none}
+  html.cam footer.demo{color:#fffc}
+  /* さんぽ中：一言の枠と重ならないよう、＋－は上へ・注記は隠す */
+  html.touring #zoom{bottom:calc(150px + env(safe-area-inset-bottom))}
+  html.touring footer.demo{display:none!important}
+  @media (orientation:landscape) and (max-height:500px){#cap{left:auto;right:70px;transform:none;width:min(52vw,460px);bottom:10px}#cap h2{font-size:20px}#tag b{font-size:18px}#bar button{padding:6px 10px;font-size:13px}#bar #sanpo{font-size:14px}}
 </style>
 </head>
 <body>
-<header>
+<div id="start">
   <h1>セトリバ 立体模型</h1>
-  <p>吉井川河川公園（親水広場あたり）に描いた区画の配置を、机の上に置ける模型にしました（デモ）</p>
-</header>
-<div class="facts"><span>長さ 約272m</span><span>5ゾーン・30区画</span><span>池2つ・原っぱ・焚き火ひろば</span><span>土手から見回り＋カメラ4台</span></div>
-
-<div class="stage">
-  <model-viewer id="mv" src="camp.glb" ios-src="camp.usdz" alt="セトリバの区画配置の立体模型" ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" camera-controls touch-action="pan-y" shadow-intensity="0.8" exposure="1.05" camera-orbit="0deg 50deg 62%" field-of-view="30deg" interaction-prompt="none">
-    <button slot="ar-button" class="arbtn">📱 机の上に置いて見る</button>
-  </model-viewer>
-  <div class="tools">
-    <button type="button" data-view="0deg 50deg 62%">斜めから</button>
-    <button type="button" data-view="0deg 3deg 70%">真上から</button>
-    <button type="button" data-view="-40deg 68deg 40%">入口側から</button>
-    <button type="button" id="tour" aria-pressed="false">▶ 順番に紹介</button>
+  <p class="lead">吉井川河川公園（親水広場あたり）に描いたキャンプ場の配置を、立体の模型にしました。<b>「✈ 空中さんぽ」</b>を押すと、入口のゲートから中に入って、ポイントを空から順にめぐります。</p>
+  <button class="btn main" id="goCam" type="button">📷 敷地図に かざして見る（AR）</button>
+  <button class="btn" id="goPrev" type="button">🖐 カメラなしで 見る</button>
+  <p id="err"></p>
+  <div class="links">
+    <a href="flyer.html" target="_blank" rel="noopener">🖨 かざす用の敷地図を開く（印刷・画面に表示）</a>
+    <a href="oku.html">📱 敷地図なしで、机や床に置いて見る版</a>
   </div>
+  <p class="note">AR は、敷地図を印刷するか、パソコンの画面に大きく表示して、スマホのカメラでかざします。カメラなしなら、このまま画面の中で見られます。<br>※ セトリバは企画中の構想を見せるためのデモです。区画の形は地図上の計測から起こしたもので、現地の測量ではありません。建物とテントの高さは見やすさのため実際より高くしています。入口のゲートはイメージです。</p>
 </div>
-<p class="noar" id="noar">この端末では「机の上に置く」が使えないため、画面の中で回して見られます（Android の Chrome か iPhone の Safari で開くと置けます）。</p>
 
-<div id="card" aria-live="polite"><h2 id="cH">札を押すと、そのゾーンの説明が出ます</h2><p id="cP">指（マウス）で回す・2本指（ホイール）で寄る。「机の上に置いて見る」で、カメラ越しに机や床へ置けます。</p>
-  <div class="row"><button type="button" id="prev">◀ 前</button><button type="button" id="next">次 ▶</button></div></div>
-
-<footer>※ セトリバは企画中の構想を見せるためのデモです。区画の形は地図上の計測から起こしたもので、現地の測量ではありません。建物とテントの高さは見やすさのため実際より高くしています。施設・料金は仮です。</footer>
+<div id="stage"></div>
+<div id="chips"></div>
+<div id="tag"><b id="tagT"></b><i></i></div>
+<div id="hint"><p id="hintP">敷地図を この わくに 入れてください</p></div>
+<div id="bar">
+  <button type="button" id="sanpo" aria-pressed="false">✈ 空中さんぽ</button>
+  <span class="sp"></span>
+  <button type="button" id="place" style="display:none" aria-label="置き方（机／壁）">🧭 自動</button>
+  <button type="button" id="view" aria-label="見る向きを変える">🔄 向き</button>
+  <button type="button" id="back">もどる</button>
+</div>
+<div id="zoom"><button id="zIn" type="button" aria-label="大きく">＋</button><span id="zoomVal">100%</span><button id="zOut" type="button" aria-label="小さく">－</button></div>
+<div id="cap" aria-live="polite"><h2 id="capH"></h2><p id="capP"></p><div class="prog"><div id="capBar"></div></div></div>
+<div id="card" role="dialog"><button class="x" id="cardX" type="button" aria-label="閉じる">×</button><h2 id="cardH"></h2><p id="cardP"></p></div>
+<div id="done"><div class="box"><h2>空中さんぽ おしまい</h2><p>札を押すと、ゾーンごとの説明が読めます。</p>
+  <button class="btn main" id="again" type="button">✈ もういちど 飛ぶ</button><button class="btn" id="free" type="button">🖐 自由に 見る</button></div></div>
+<footer class="demo">デモ（企画中の構想）・高さは強調・ゲートはイメージ</footer>
 
 <script type="module">
-import { LABELS, toModel } from './camp_model.js';
-const mv = document.getElementById('mv');
-let cur = -1, timer = null;
-const hots = LABELS.map((L, i) => {
-  const b = document.createElement('button');
-  b.className = 'hot'; b.slot = 'hotspot-' + L.id; b.type = 'button';
-  const p = toModel(L.m, L.w, L.h);
-  b.dataset.position = p.join(' ') ; b.dataset.normal = '0 1 0';
-  b.textContent = L.short; b.title = L.name; b.setAttribute('aria-label', L.name);
-  b.addEventListener('click', () => { stopTour(); show(i, true); });
-  mv.appendChild(b); return b;
-});
-function show(i, fly){
-  cur = i; const L = LABELS[i];
-  hots.forEach((h, k) => { h.classList.toggle('on', k === i); h.textContent = k === i ? LABELS[k].name : LABELS[k].short; });
-  document.getElementById('cH').textContent = L.name;
-  document.getElementById('cP').textContent = L.text;
-  if (fly) { const p = toModel(L.m, L.w, 0); mv.cameraTarget = p.map(v => v + 'm').join(' '); mv.cameraOrbit = 'auto 52deg 55%'; }
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { buildCamp, LABELS, toModel } from './camp_model.js';
+import { makeTour, makeGate, makeBird } from './sanpo.js';
+
+const $ = id => document.getElementById(id);
+// 模型の台座（実寸 m -25〜297 × w -30〜88）を、横幅 1 の大きさにそろえる。AR では敷地図の横幅＝1
+const BOARD = { x0: toModel(-25, 0)[0], x1: toModel(297, 0)[0], zFront: toModel(0, -30)[2], zBack: toModel(0, 88)[2] };
+const BW = BOARD.x1 - BOARD.x0, BZ = (BOARD.zFront + BOARD.zBack) / 2;
+window.SANPO_BOARD = { width: BW, depth: BOARD.zFront - BOARD.zBack, centerZ: BZ };
+
+let mode = null, renderer, scene, camera, controls = null, mindar = null, anchor = null;
+let stand, fit, inner, bird = null, routeLine = null, tour, touring = false, tStart = 0, tPaused = 0, zoom = 1;
+let place = 'table', placeMode = 'auto', upDev = null, found = false, viewIdx = 0;
+const clock = new THREE.Clock();
+
+function buildWorld() {
+  stand = new THREE.Group();          // AR の置き方（机／壁）
+  fit = new THREE.Group();            // 横幅 1 にそろえる＋指の拡大縮小
+  inner = new THREE.Group();          // 模型の中心を原点に
+  stand.add(fit); fit.add(inner);
+  inner.position.z = -BZ;
+  inner.add(buildCamp(THREE));
+  inner.add(makeGate(THREE));
+  tour = mode === 'camera' ? makeTour(THREE, { r: 125, h: 55 }) : makeTour(THREE);   // AR は鳥が画面に収まる小さな輪
+  // 飛ぶ道すじ（点線）。さんぽ中だけ出す
+  const rise = tour.segs.find(s => s.kind === 'rise');   // 点線は地上のめぐりだけ（空の輪まで描くと図がごちゃつく）
+  const pts = []; for (let t = 0; t <= rise.t0; t += 0.1) pts.push(tour.at(t).pos);
+  routeLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: '#C8603A', dashSize: 0.006, gapSize: 0.004 }));
+  routeLine.computeLineDistances(); routeLine.visible = false; inner.add(routeLine);
+  setZoom(1);
 }
-function step(d){ show((cur + d + LABELS.length) % LABELS.length, true); }
-function stopTour(){ clearInterval(timer); timer = null; const t = document.getElementById('tour'); t.setAttribute('aria-pressed','false'); t.textContent = '▶ 順番に紹介'; }
-document.getElementById('tour').addEventListener('click', e => {
-  if (timer) return stopTour();
-  e.currentTarget.setAttribute('aria-pressed','true'); e.currentTarget.textContent = '■ 止める';
-  step(1); timer = setInterval(() => step(1), 5000);
+function setZoom(z) {
+  zoom = Math.max(0.5, Math.min(3, z));
+  fit.scale.setScalar(zoom / BW);
+  $('zoomVal').textContent = Math.round(zoom * 100) + '%';
+}
+function lights(sc) {
+  sc.add(new THREE.HemisphereLight(0xffffff, 0x9a8a6a, 1.25));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(0.5, 1.2, 0.7); sc.add(sun);
+}
+
+/* ---- 札（ゾーン名）：自由に見るときに出す。押すと説明 ---- */
+const chips = LABELS.map((L, i) => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = L.short; b.title = L.name;
+  b.addEventListener('click', e => { e.stopPropagation(); showCard(i); });
+  $('chips').appendChild(b);
+  return { el: b, p: new THREE.Vector3(...toModel(L.m, L.w, L.h)) };
 });
-document.getElementById('prev').addEventListener('click', () => { stopTour(); step(-1); });
-document.getElementById('next').addEventListener('click', () => { stopTour(); step(1); });
-document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
-  stopTour(); mv.cameraTarget = 'auto auto auto'; mv.cameraOrbit = b.dataset.view; hots.forEach((h, k) => { h.classList.remove('on'); h.textContent = LABELS[k].short; });
-}));
-mv.addEventListener('load', () => { window.MV_LOADED = true; if (!mv.canActivateAR) document.getElementById('noar').style.display = 'block'; });
+function showCard(i) {
+  chips.forEach((c, k) => { c.el.classList.toggle('on', k === i); c.el.textContent = k === i ? LABELS[k].name : LABELS[k].short; });
+  $('cardH').textContent = LABELS[i].name; $('cardP').textContent = LABELS[i].text; $('card').style.display = 'block';
+}
+$('cardX').onclick = () => { $('card').style.display = 'none'; chips.forEach((c, k) => { c.el.classList.remove('on'); c.el.textContent = LABELS[k].short; }); };
+
+const tmp = new THREE.Vector3();
+function toScreen(localPos) {   // inner の中の点 → 画面の位置
+  tmp.copy(localPos); inner.localToWorld(tmp); tmp.project(camera);
+  const r = renderer.domElement.getBoundingClientRect();
+  return { x: r.left + (tmp.x + 1) / 2 * r.width, y: r.top + (1 - tmp.y) / 2 * r.height, vis: tmp.z < 1 && tmp.z > -1 && Math.abs(tmp.x) < 1.15 && Math.abs(tmp.y) < 1.15 };
+}
+
+/* ---- 空中さんぽ ---- */
+function startTour() {
+  touring = true; tStart = clock.getElapsedTime(); tPaused = 0; document.documentElement.classList.add('touring');
+  $('sanpo').setAttribute('aria-pressed', 'true'); $('sanpo').textContent = '■ 止める';
+  $('done').style.display = 'none'; $('card').style.display = 'none'; $('cap').style.display = 'block';
+  routeLine.visible = mode === 'camera';   // 点線は AR（鳥を目で追う）ときだけ
+  if (mode === 'preview') { controls.enabled = false; camera.fov = camera.aspect < 1 ? 80 : 60; camera.updateProjectionMatrix(); }   // 縦長の画面は横が狭く見えるので広角に
+  else bird.visible = true;
+}
+function stopTour(finished) {
+  touring = false; document.documentElement.classList.remove('touring'); $('sanpo').setAttribute('aria-pressed', 'false'); $('sanpo').textContent = '✈ 空中さんぽ';
+  $('cap').style.display = 'none'; $('tag').style.display = 'none'; routeLine.visible = false;
+  if (mode === 'preview') {
+    camera.fov = 45; camera.updateProjectionMatrix();
+    if (finished) { controls.target.set(0, 0, 0); controls.enabled = true; controls.update(); }
+    else setView(viewIdx);
+    controls.enabled = true;
+  } else if (bird) bird.visible = false;
+  if (finished) $('done').style.display = 'flex';
+}
+$('sanpo').addEventListener('click', () => touring ? stopTour(false) : startTour());
+$('again').addEventListener('click', startTour);
+$('free').addEventListener('click', () => { $('done').style.display = 'none'; });
+
+let lastStop = -2;
+function tickTour() {
+  const t = clock.getElapsedTime() - tStart;
+  if (t >= tour.total) { stopTour(true); return; }
+  const s = tour.at(t);
+  $('capH').textContent = s.say; $('capP').textContent = s.sub || ''; $('capBar').style.width = (t / tour.total * 100).toFixed(1) + '%';
+  if (mode === 'preview') {
+    camera.position.copy(s.pos); inner.localToWorld(camera.position);
+    const lk = s.look.clone(); inner.localToWorld(lk); camera.lookAt(lk);
+  } else {
+    const ahead = tour.at(Math.min(tour.total - 0.01, t + 0.25)).pos;
+    bird.position.copy(s.pos);
+    if (ahead.distanceToSquared(s.pos) > 1e-10) { bird.lookAt(inner.localToWorld(ahead.clone())); bird.rotateY(Math.PI); }   // lookAt は世界の座標。鳥の前は -z
+    bird.userData.flap(t);
+  }
+  // 立ち寄り中は、ポイントの上に一言の札
+  const showTag = s.phase === 'dwell' || (s.phase === 'move' && s.stop >= 0 && t - s.seg.t0 > s.seg.dur * 0.55);
+  if (showTag) {
+    const p = toScreen(tour.stops[s.stop].clone().add(new THREE.Vector3(0, 0.004, 0)));
+    $('tagT').textContent = s.say;
+    const tg = $('tag'); tg.style.display = p.vis ? 'block' : 'none'; tg.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-100%)`;
+  } else $('tag').style.display = 'none';
+}
+
+/* ---- カメラなし ---- */
+const VIEWS = [   // 見る向き（模型の中心から見て）。最初は画面の縦横で選ぶ
+  { name: '入口側から', dir: [-0.62, 0.62, 0.48] },
+  { name: '斜めから', dir: [0, 0.78, 0.62] },
+  { name: '真上から', dir: [0, 1, 0.0001] },
+];
+function fitDistance(dir) {
+  // 台座だけで合わせる（飛ぶ道すじ・輪まで入れると小さくなる）
+  const hx = 0.5 * zoom, hz = (BOARD.zFront - BOARD.zBack) / BW / 2 * zoom;
+  const box = new THREE.Box3(new THREE.Vector3(-hx, -0.01, -hz), new THREE.Vector3(hx, 0.07 * zoom, hz)); const c = [];
+  for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) c.push(new THREE.Vector3(x, y, z));
+  const d = new THREE.Vector3(...dir).normalize(); let lo = 0.1, hi = 20;
+  const cam = camera.clone();
+  for (let k = 0; k < 30; k++) {
+    const m = (lo + hi) / 2; cam.position.copy(d).multiplyScalar(m); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+    const ok = c.every(p => { const q = p.clone().project(cam); return Math.abs(q.x) < 0.94 && Math.abs(q.y) < 0.86; });
+    if (ok) hi = m; else lo = m;
+  }
+  return hi;
+}
+function setView(i) {
+  viewIdx = i; const v = VIEWS[i];
+  const d = fitDistance(v.dir);
+  camera.position.copy(new THREE.Vector3(...v.dir).normalize().multiplyScalar(d));
+  controls.target.set(0, 0, 0); controls.update();
+  $('view').textContent = '🔄 ' + v.name;
+}
+function setupPreview() {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
+  $('stage').appendChild(renderer.domElement);
+  scene = new THREE.Scene(); scene.background = new THREE.Color('#cfe6ef'); scene.fog = new THREE.Fog('#cfe6ef', 2.5, 7);
+  camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.002, 40);
+  lights(scene);
+  scene.add(stand);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(12, 48), new THREE.MeshStandardMaterial({ color: '#dfe8c8', roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.012; scene.add(ground);
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49; controls.minDistance = 0.12; controls.maxDistance = 6;
+  setView(innerWidth < innerHeight ? 0 : 1);
+  addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (!touring) setView(viewIdx); });
+  $('view').onclick = () => { if (touring) stopTour(false); setView((viewIdx + 1) % VIEWS.length); };
+  $('zIn').onclick = () => zoomCam(0.8);
+  $('zOut').onclick = () => zoomCam(1.25);
+  $('zoomVal').style.display = 'none';
+  renderer.setAnimationLoop(() => { if (touring) tickTour(); else controls.update(); renderer.render(scene, camera); drawChips(); });
+}
+function zoomCam(f) {
+  if (touring) return;
+  const off = camera.position.clone().sub(controls.target).multiplyScalar(f);
+  const len = Math.max(controls.minDistance, Math.min(controls.maxDistance, off.length()));
+  camera.position.copy(controls.target).add(off.setLength(len)); controls.update();
+}
+
+function drawChips() {
+  const show = !touring && (mode === 'preview' || found);
+  chips.forEach(c => {
+    if (!show) { c.el.style.display = 'none'; return; }
+    const p = toScreen(c.p); c.el.style.display = p.vis ? 'block' : 'none';
+    c.el.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-100%)`;
+  });
+}
+
+/* ---- AR（敷地図にかざす） ---- */
+function applyPlace() {
+  if (place === 'wall') {   // 壁・パソコンの画面：模型を手前に起こして、敷地図の下のはしから手前へ置く
+    stand.rotation.set(0.42, 0, 0); stand.position.set(0, -0.2, 0.16);
+  } else { stand.rotation.set(Math.PI / 2, 0, 0); stand.position.set(0, 0, 0); }
+}
+function showPlace() {
+  const nm = place === 'wall' ? '壁' : '机';
+  $('place').textContent = placeMode === 'auto' ? (upDev ? '🧭 自動：' + nm : '🧭 机（押して変える）') : (placeMode === 'wall' ? '🖥 壁' : '📄 机');
+}
+$('place').addEventListener('click', () => {
+  placeMode = placeMode === 'auto' ? 'table' : placeMode === 'table' ? 'wall' : 'auto';
+  if (placeMode === 'auto' && !upDev) placeMode = 'table';
+  if (placeMode !== 'auto') place = placeMode;
+  applyPlace(); showPlace();
+});
+function listenTilt() {
+  addEventListener('deviceorientation', e => {
+    if (e.beta == null || e.gamma == null) return;
+    const b = e.beta * Math.PI / 180, g = e.gamma * Math.PI / 180;
+    let v = [-Math.sin(g) * Math.cos(b), Math.sin(b), Math.cos(g) * Math.cos(b)];   // スマホ（縦持ち）から見た「真上」
+    const a = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * Math.PI / 180;
+    v = [v[0] * Math.cos(a) + v[1] * Math.sin(a), -v[0] * Math.sin(a) + v[1] * Math.cos(a), v[2]];   // 画面の向きに合わせる
+    const first = !upDev; upDev = v; if (first) showPlace();
+  });
+}
+let placeVote = 0;
+function autoPlace() {
+  if (placeMode !== 'auto' || !upDev || !found) return;
+  const n = new THREE.Vector3().setFromMatrixColumn(anchor.group.matrixWorld, 2).normalize();   // 敷地図の面の向き（カメラから見て）
+  const dot = Math.abs(n.x * upDev[0] + n.y * upDev[1] + n.z * upDev[2]);
+  const want = dot > 0.72 ? 'table' : dot < 0.5 ? 'wall' : place;
+  placeVote = want === place ? 0 : placeVote + 1;
+  if (placeVote > 20) { place = want; placeVote = 0; applyPlace(); showPlace(); }
+}
+async function setupAR() {
+  document.documentElement.classList.add('cam');
+  const { MindARThree } = await import('https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js');
+  mindar = new MindARThree({ container: $('stage'), imageTargetSrc: 'targets.mind', uiScanning: 'no', uiLoading: 'yes', filterMinCF: 0.0001, filterBeta: 0.001 });
+  ({ renderer, scene, camera } = mindar);
+  lights(scene);
+  anchor = mindar.addAnchor(0);
+  anchor.group.add(stand); applyPlace();
+  bird = makeBird(THREE); bird.scale.multiplyScalar(1.7); bird.visible = false; inner.add(bird);
+  anchor.onTargetFound = () => { found = true; $('hint').style.display = 'none'; };
+  anchor.onTargetLost = () => { found = false; $('hint').style.display = 'block'; };
+  $('hint').style.display = 'block'; $('place').style.display = ''; $('view').style.display = 'none';
+  $('zIn').onclick = () => setZoom(zoom * 1.25); $('zOut').onclick = () => setZoom(zoom / 1.25);
+  await mindar.start();
+  renderer.setAnimationLoop(() => { autoPlace(); if (touring) tickTour(); renderer.render(scene, camera); drawChips(); });
+  // 縦横が変わったらカメラをつなぎ直す（MindAR は最初の向きで追跡の計算を作るため）
+  let land = innerWidth > innerHeight, timer = null;
+  addEventListener('resize', () => {
+    const now = innerWidth > innerHeight; if (now === land) return; land = now; clearTimeout(timer);
+    timer = setTimeout(async () => {
+      $('hintP').textContent = '向きが変わったので、カメラをつなぎ直しています…'; $('hint').style.display = 'block';
+      try { mindar.stop(); } catch (e) {}
+      setTimeout(async () => { await mindar.start(); $('hintP').textContent = '敷地図を この わくに 入れてください'; }, 400);
+    }, 500);
+  });
+  // 2本指で拡大縮小
+  let d0 = 0, z0 = 1; const dist = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+  addEventListener('touchstart', e => { if (e.touches.length === 2) { d0 = dist(e); z0 = zoom; } }, { passive: true });
+  addEventListener('touchmove', e => { if (e.touches.length === 2 && d0) { e.preventDefault(); setZoom(z0 * dist(e) / d0); } }, { passive: false });
+  addEventListener('touchend', e => { if (e.touches.length < 2) d0 = 0; });
+}
+
+/* ---- はじめる ---- */
+async function start(m) {
+  mode = m; $('goCam').disabled = $('goPrev').disabled = true;
+  try {
+    if (document.fonts) await document.fonts.ready;
+    buildWorld();
+    $('start').style.display = 'none'; $('bar').style.display = 'flex'; $('zoom').style.display = 'flex'; document.querySelector('footer.demo').style.display = 'block';
+    if (m === 'camera') await setupAR(); else setupPreview();
+    window.SANPO_READY = true;
+  } catch (e) {
+    console.error(e);
+    if (m === 'camera') { location.href = location.pathname + '?err=camera'; return; }
+    $('start').style.display = 'flex'; $('goCam').disabled = $('goPrev').disabled = false;
+    $('err').textContent = '読み込めませんでした。インターネットにつながっているか確かめてください。（' + e.message + '）'; $('err').style.display = 'block';
+  }
+}
+$('goCam').addEventListener('click', () => {
+  if (!window.isSecureContext) { $('err').textContent = 'カメラは https のページでしか使えません。「カメラなしで見る」なら、このまま見られます。'; $('err').style.display = 'block'; return; }
+  const D = window.DeviceOrientationEvent;   // iPhone は傾きセンサーに許可が要る（押したその場で聞く）
+  if (D && typeof D.requestPermission === 'function') D.requestPermission().then(r => { if (r === 'granted') listenTilt(); showPlace(); }).catch(() => showPlace());
+  else listenTilt();
+  start('camera');
+});
+$('goPrev').addEventListener('click', () => start('preview'));
+$('back').addEventListener('click', () => { location.href = location.pathname; });
+const q = new URLSearchParams(location.search);
+if (q.get('err') === 'camera') { $('err').textContent = 'カメラが使えませんでした。ブラウザのカメラの許可を確かめるか、「カメラなしで見る」を押してください。'; $('err').style.display = 'block'; }
+if (q.get('mode') === 'preview') start('preview');
+// 確かめ用（社内）
+window.__SANPO = { get tour(){ return tour; }, get camera(){ return camera; }, startTour, stopTour, setView, seek: t => { tStart = clock.getElapsedTime() - t; }, get touring(){ return touring; } };
 </script>
 </body>
 </html>

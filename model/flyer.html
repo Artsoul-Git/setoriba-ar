@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>セトリバ 敷地図（かざす用）</title>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=Yusei+Magic&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#3B3226;--sub:#6E6352;--cream:#FAF3E1}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--cream);color:var(--ink);font-family:"Zen Maru Gothic",system-ui,sans-serif}
+  main{padding:16px;max-width:1400px;margin:0 auto}
+  h1{font-family:"Yusei Magic",sans-serif;font-weight:400;font-size:24px;margin:0 0 6px}
+  p{margin:0 0 10px;font-size:14px;line-height:1.7}
+  img{display:block;width:100%;height:auto;background:#fff}
+  .how{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;font-size:14px}
+  .how span{background:#fff;border:2px solid #F1E4C4;border-radius:999px;padding:4px 12px;font-weight:700}
+  .small{font-size:12px;color:var(--sub);margin-top:10px}
+  button{font:inherit;font-weight:700;border:2px solid var(--ink);border-radius:999px;background:#F2CB45;padding:6px 14px;cursor:pointer}
+  @media print{@page{size:A4 landscape;margin:10mm}body{background:#fff}main{padding:0}.noprint{display:none}h1{font-size:20px}}
+</style>
+</head>
+<body>
+<main>
+  <h1>セトリバ 敷地図（かざす用）</h1>
+  <p class="noprint">印刷するか、パソコンの画面にこのまま大きく表示してください。スマホで「セトリバ 立体模型」を開き、「敷地図に かざして見る」を押して、この図にカメラを向けると、図の上に立体の模型が出ます。 <button type="button" onclick="print()">🖨 印刷する</button></p>
+  <img src="marker.jpg" alt="セトリバの敷地図（模型を真上から見た図）">
+  <div class="how"><span>① 図ぜんたいを カメラの枠に入れる</span><span>② 模型が出たら「✈ 空中さんぽ」</span><span>③ 鳥を 目で追いかける</span></div>
+  <p class="small">机に置いても、壁やパソコンの画面に立てても使えます（立てたときは模型が手前に起き上がります）。※ 企画中の構想のデモです。区画の形は地図上の計測から起こしたもので、現地の測量ではありません。</p>
+</main>
+</body>
+</html>
