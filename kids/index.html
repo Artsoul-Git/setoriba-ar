@@ -234,6 +234,8 @@ if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location
   // 絵の上の場所（絵の幅を1・中心が原点・右が+x・上が+y）。高さ（z）は層ごと
   var POND = { cx: -0.1, cy: -0.31, rx: 0.3, ry: 0.11 };
   // カメラなしの最初の見え方（rx＝手前に倒す角度・ry＝左右・w/h＝画面に収める幅と高さ・dx/dy/dz＝真ん中に来る点の池の中心からのずれ）
+  // カメラのときの拡大の上限（絵は画面の一部にしか映らないので、カメラなしの3倍と同じくらいに見えるよう大きめ）
+  var ZOOM_MAX_CAM = 6;   // 実測（偽のカメラ映像・1280×720）：4倍で池が画面いっぱい＝カメラなしの3倍と同じくらい
   var PREVIEW_VIEW = { rx: -76, ry: -8, w: 1.1, h: 0.9, dx: 0.1, dy: 0.02, dz: 0.12 };
   // 2026-11-14 Kei「水の中と水の上の差が分からない」→ 水面を高く上げ、水中は深さを分けて泳がせる
   var H = { water: 0.06, surface: 0.2, air: 0.45 };
@@ -407,7 +409,7 @@ if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location
   }
 
   // ---- 指で拡大縮小（2本指）・ホイール・＋－ボタン ----
-  function setZoom(z){ zoom = Math.max(0.6, Math.min(3, z)); if (stage) stage.object3D.scale.setScalar(zoom); $('zoomVal').textContent = Math.round(zoom * 100) + '%'; applyTurn(); if (previewApply) previewApply(); }
+  function setZoom(z){ zoom = Math.max(0.6, Math.min(mode === 'camera' ? ZOOM_MAX_CAM : 3, z)); if (stage) stage.object3D.scale.setScalar(zoom); $('zoomVal').textContent = Math.round(zoom * 100) + '%'; applyTurn(); if (previewApply) previewApply(); }
   function setupZoom(){
     var startD = 0, startZ = 1;
     function dist(e){ var a = e.touches[0], b = e.touches[1]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); }
@@ -425,9 +427,9 @@ if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location
   function applyTurn(){
     if (!turn) return;
     turn.object3D.rotation.set(THREE_DEG(tilt), 0, THREE_DEG(spin));   // 先に面の上で回し、そのあと傾ける
-    // 軸は池の中心（絵の中心で回すと池が横へ飛んでいく）。拡大しても軸が池からずれないよう倍率をかける
-    var px = POND.cx * zoom, py = POND.cy * zoom;
-    turn.object3D.position.set(px, py, 0); stage.object3D.position.set(-px, -py, 0);
+    // 軸は池の中心（絵の中心で回すと池が横へ飛んでいく）。回すのも拡大するのも池の中心が止まったまま
+    var px = POND.cx, py = POND.cy;   // 拡大も池の中心が動かないように（2026-11-20：カメラは最大6倍まで）
+    turn.object3D.position.set(px, py, 0); stage.object3D.position.set(-px * zoom, -py * zoom, 0);
     var b = $('resetTurn'); if (b) b.style.display = (spin || tilt) ? '' : 'none';
   }
   function THREE_DEG(d){ return d * Math.PI / 180; }
@@ -529,7 +531,7 @@ if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location
     function apply(){
       // 画面の真ん中に池が来るよう、回したあとの池の中心ぶん root をずらす
       eu.set(rx * Math.PI / 180, ry * Math.PI / 180, 0, 'YXZ');
-      v.set((POND.cx + PREVIEW_VIEW.dx) * zoom, (POND.cy + PREVIEW_VIEW.dy) * zoom, PREVIEW_VIEW.dz * zoom).applyEuler(eu);
+      v.set(POND.cx + PREVIEW_VIEW.dx * zoom, POND.cy + PREVIEW_VIEW.dy * zoom, PREVIEW_VIEW.dz * zoom).applyEuler(eu);
       root.object3D.rotation.copy(eu); root.object3D.position.set(-v.x, -v.y, -dist - v.z);
     }
     previewApply = apply;
