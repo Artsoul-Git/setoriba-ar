@@ -28,6 +28,8 @@ if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location
   #start .en{color:var(--brick);font-size:14px;margin:0 0 16px}
   #start img{width:100%;height:auto;border-radius:12px;border:2px solid var(--sand);display:block;margin:0 0 14px}
   #start ol{margin:0 0 18px;padding-left:1.4em;line-height:1.8;font-size:15px}
+  #start .qr{text-align:center;margin:0 0 14px;font-size:13px;color:var(--sub);line-height:1.6}
+  #start .qr img{width:150px;margin:0 auto 4px;border:0;border-radius:0}
   .btn{display:block;width:100%;font:inherit;font-weight:700;font-size:17px;padding:14px 16px;border-radius:999px;border:3px solid var(--ink);cursor:pointer;margin:0 0 10px;text-align:center;text-decoration:none}
   .btn.main{background:var(--mustard);color:var(--ink)}
   .btn.sub{background:var(--paper);color:var(--ink)}
@@ -76,6 +78,7 @@ if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location
       <li>絵地図が画面に入ると、行き先の札が立ち上がる。札を押すと説明が出る</li>
     </ol>
     <div class="err" id="err"></div>
+    <div class="qr"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAbwAAAG8AQAAAACNyy1yAAAC1klEQVR4nO2bUY7jIAyGMdp3ev/b9QZwAq+wIaFJ6prZITNa/Z/ywKRYHf2xXMc2xOFLlPg1uxBgaABxDCCOAcQxgDgGEMcA4hhAHAOIs0KcwML+d3r9Uzhv4IzHYQBxVoqT1GerTxIR53qneXI+bvieb5wmzpsoMPzfxCEietRFc85QF/So12HDj/+rk8RZgw4Mf5U4fy7uJabEoVCLoSl/6zdGGL4H4sz5KtXyKbEsOAQudOWuUNUA4qyNq7wtyoPLo0bXzV1fN/zbN0YYvgfizNUBrq8N1AE+A5dbGFd5uMU9B+BCep2CKh6HDXx1ZX017RdnKQWkId7qWj9SUF+1gK8u9FWWlydd7DUrFv/snqyOihzAQfRsugKGXl9teekhxirqqMhXXUTftjMwtFBP7NGyR85TjQo5wAxxavcADF3vVpSyFqm2AEv9o7pOub5nyUJuQFUDiLNQHCLiJ7Wf+ye1dmri1mal5sJD8QqPwwDirOwFpFz7qhpddVHopTugq7INBOBxGECclfXVQsdFqJ7ZEoDewBoKrXgcBhBncY+1kLZWwzYAkGqbtXlvHwlAvuogejZdAUNPDlBnq9QzWYesSv/dl/uK7hGgqgHEWdu34qF71WatU69lSWVVi1roBTiInk1XwHAmX93iZ5ExgJ4P1PRAIi3yVQfRs+kKGLri6jhStcfVMBy26jFWAixUNYA4a+eseBhVfc1Rs4bW1ilAL+Az8NW7zrHmNr7CfRLgEG8RVz8BX73pHGsjSfGq5qvdS7snC3gcBhDnpnOsJN3VoDe1T1Xqh+q9/SgrHocBxLlJHM5yLuApzqm11j40iDPXPqJz3wkYzp9jFS+tb1XDgdZtLUBVA4izvBfAh4MA3F+sML86R5zcvwFDhziSkers3/BDX2nJQAf5qoPo2XQFDA32wb85ClQ1gDgGEMcA4hhAHAOIYwBxDCCOAcQxuF+cv6Ww83/tBWMNAAAAAElFTkSuQmCC" alt="このページを開くQRコード" width="150" height="150">パソコンで見ている方は、この QR を<br>スマホで読むと開きます</div>
     <button class="btn main" id="goCam" type="button">📷 カメラでかざす</button>
     <button class="btn sub" id="goPrev" type="button">🖱 カメラなしで見る（下見）</button>
     <div class="links">
